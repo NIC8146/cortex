@@ -1,0 +1,53 @@
+services:
+  redis_db:
+    image: redis:8.2
+    container_name: redis
+    command: ["redis-server", "--appendonly", "yes","--bind", "0.0.0.0","--protected-mode", "no"]
+    restart: always
+
+  mysql_db:
+    image: mysql:8.0
+    container_name: mysql
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 10
+
+  cortex_backend:
+    build: ./cortex_backend
+    container_name: backend
+    env_file:
+      - .env
+    # command: sh -c "uvicorn cortex_interviewer_ai_backend.asgi:application --host 0.0.0.0 --port 8000"
+    command: sh -c "sleep 10 && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis_db
+      - mysql_db
+    volumes:
+      - ./cortex_backend:/app
+    restart: always
+
+  celery:
+    build: ./cortex_backend
+    command: celery -A cortex_interviewer_ai_backend worker -l info
+    depends_on:
+      - redis_db
+      - cortex_backend
+    env_file:
+      - .env
+
+  nginx:
+    build: ./cortex_frontend
+    ports:
+      - "80:80"
+    depends_on:
+    - cortex_backend

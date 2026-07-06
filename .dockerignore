@@ -1,0 +1,7 @@
+.env
+node_modules
+frontend/
+.git
+.gitignore
+__pycache__
+*.pyc
